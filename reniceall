@@ -1,0 +1,61 @@
+#!/bin/env bash
+
+usage() {
+  echo "Usage: $(basename "$0") [-n priority] priority processname" >&2;
+  echo "       $(basename "$0") processname -n priority" >&2;
+  exit 1;
+};
+
+priority="";
+processname="";
+use_n_option=0;
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -n)
+      if [ $# -lt 2 ]; then
+        echo "Error: -n requires an argument" >&2;
+        usage;
+      fi;
+      case "$2" in
+        -[0-9]|[0-9]|-[0-9][0-9]|[0-9][0-9])
+          priority="$2";
+          ;;
+        *)
+          echo "Error: Priority must be an integer" >&2;
+          exit 1;
+          ;;
+      esac;
+      use_n_option=1;
+      shift 2;
+      ;;
+    *)
+      if [ -z "$priority" ] && [ $use_n_option -eq 0 ]; then
+        case "$1" in
+          -[0-9]|[0-9]|-[0-9][0-9]|[0-9][0-9])
+            priority="$1";
+            ;;
+          *)
+            processname="$1";
+            ;;
+        esac;
+      else
+        processname="$1";
+      fi;
+      shift;
+      ;;
+  esac;
+done;
+
+if [ -z "$priority" ] || [ -z "$processname" ]; then
+  usage;
+fi;
+
+ps -A -o pid= -o args= | while read -r pid args; do
+  case "${args}" in
+    *"${processname}"*)
+      renice "${priority}" -p "${pid}" 2>/dev/null && 
+        echo "Reniced PID ${pid} (${args}) to priority ${priority}";
+      ;;
+  esac;
+done;
